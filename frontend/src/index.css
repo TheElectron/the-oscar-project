@@ -1,0 +1,65 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;0,700&display=swap');
+
+/* ── Design tokens ─────────────────────────────────────────────────────────── */
+
+:root {
+  /* Palette — light */
+  --bg:               #ffffff;
+  --bg-secondary:     #f0f0f0;
+  --border:           #000000;
+  --text:             #444444;
+  --text-h:           #000000;
+  --text-muted:       #888888;
+  --accent:           #d42b00;
+  --bubble-user-bg:   #000000;
+  --bubble-user-text: #ffffff;
+  --bubble-ai-bg:     #f0f0f0;
+  --bubble-ai-text:   #000000;
+  --error:            #d42b00;
+  --error-bg:         #fff0ee;
+
+  /* Typography — monospace is the only font */
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --sans: var(--mono);
+
+  font: 14px/1.6 var(--mono);
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: light dark;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:               #0a0a0a;
+    --bg-secondary:     #141414;
+    --border:           #ffffff;
+    --text:             #999999;
+    --text-h:           #ffffff;
+    --text-muted:       #555555;
+    --accent:           #ff4422;
+    --bubble-user-bg:   #ffffff;
+    --bubble-user-text: #000000;
+    --bubble-ai-bg:     #141414;
+    --bubble-ai-text:   #eeeeee;
+    --error:            #ff4433;
+    --error-bg:         #1a0500;
+  }
+}
+
+/* ── Reset ─────────────────────────────────────────────────────────────────── */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+#root {
+  width: 100%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}

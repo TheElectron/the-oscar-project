@@ -1,0 +1,16 @@
+fastapi==0.135.3
+uvicorn[standard]==0.44.0
+python-dotenv==1.2.2
+pydantic-settings==2.13.1
+langchain==1.2.15
+langchain-ollama==1.1.0
+langchain-chroma==1.1.0
+chromadb==1.5.7
+httpx==0.28.1
+langchain-community==0.4.1
+python-multipart==0.0.26
+pypdf==6.10.0
+unstructured==0.17.2
+langchain-experimental==0.4.1
+rank_bm25==0.2.2
+sentence-transformers==4.1.0

@@ -1,0 +1,111 @@
+services:
+
+  # ── Ollama ─────────────────────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  # ── Backend ─────────────────────────────────────────────────────────────────
+  # FastAPI + uvicorn. The entrypoint script waits for Ollama, pulls the model
+  # pool, then starts the server.
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/logs:/app/logs
+    environment:
+      OLLAMA_BASE_URL:        http://ollama:11434
+      OLLAMA_LLM_MODEL:       ${OLLAMA_LLM_MODEL:-llama3.2:3b}
+      OLLAMA_EMBED_MODEL:     ${OLLAMA_EMBED_MODEL:-embeddinggemma}
+      ADMIN_PASSWORD:         ${ADMIN_PASSWORD:-oscar}
+      CHROMA_COLLECTION_NAME: oscar_docs
+      # CORS origin is always localhost:5173 — nginx rewrites the Origin header
+      # before forwarding requests, so this value never needs to change.
+      FRONTEND_ORIGIN:        http://localhost:5173
+      MODEL_POOL:             ${MODEL_POOL:-llama3.2:3b,gemma3:1b,phi3.5:3.8b,embeddinggemma}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Frontend ────────────────────────────────────────────────────────────────
+  # Production React build served by nginx.
+  # nginx also proxies /api/* → backend, so the JS bundle uses relative URLs
+  # and works correctly from any public address (local or Cloudflare tunnel).
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # /api tells the JS bundle to use relative URLs — nginx proxies them.
+        # Do NOT change this to http://localhost:8000 in Docker; that would
+        # break tunnel access (the remote browser can't reach localhost:8000).
+        VITE_API_BASE: /api
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── Cloudflare Tunnel ───────────────────────────────────────────────────────
+  # Exposes the frontend (and its /api proxy) on the internet via Cloudflare.
+  #
+  # Two modes — choose one in your root .env:
+  #
+  # 1. Quick tunnel (no Cloudflare account needed):
+  #    Leave TUNNEL_TOKEN unset. A random *.trycloudflare.com URL is printed
+  #    in the cloudflared logs on every startup.
+  #
+  # 2. Named tunnel (Cloudflare account + custom domain, persistent URL):
+  #    Set TUNNEL_TOKEN=<your token> in .env.
+  #    Create the token at: dash.cloudflare.com → Zero Trust → Networks → Tunnels
+  #
+  # Start with tunnel:   docker compose --profile tunnel up
+  # Start without tunnel: docker compose up  (default)
+  # ── Quick tunnel (default) ─────────────────────────────────────────────────
+  # No Cloudflare account needed. A random *.trycloudflare.com URL is printed
+  # in the logs on every startup.
+  # Start: docker compose --profile tunnel up
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://frontend:80
+    depends_on:
+      - frontend
+    restart: unless-stopped
+    profiles:
+      - tunnel
+
+  # ── Named tunnel (persistent URL) ──────────────────────────────────────────
+  # Requires a Cloudflare account and a tunnel token.
+  # 1. Go to dash.cloudflare.com → Zero Trust → Networks → Tunnels
+  # 2. Create a tunnel, copy the token, set TUNNEL_TOKEN=<token> in .env
+  # 3. Point the tunnel's public hostname to http://frontend:80
+  # 4. Replace the `cloudflared` service above with this block:
+  #
+  # cloudflared:
+  #   image: cloudflare/cloudflared:latest
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+  #   depends_on:
+  #     - frontend
+  #   restart: unless-stopped
+  #   profiles:
+  #     - tunnel
+
+volumes:
+  ollama_data:
